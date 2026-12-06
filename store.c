@@ -130,9 +130,9 @@ bool update_price(char *pid, int price){
 }
 
 void set_promo(char *A, int N, char *B, int P){
-	if(A==NULL){
-		A = malloc(sizeof(char)*16);
-		B = malloc(sizeof(char)*16);
+	if(store->A==NULL){
+		store->A = malloc(sizeof(char)*16);
+		store->B = malloc(sizeof(char)*16);
 	}
 	strcpy(store->A, A);
 	strcpy(store->B, B);
