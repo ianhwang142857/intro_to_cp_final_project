@@ -16,7 +16,7 @@ struct Product{
 	char *pid, *name;
 	int stock, price, value;
 	struct Batch *bhd, *btl;
-	struct Product *nxt;
+	struct Product *nxt, *prv;
 };
 
 struct Batch{
@@ -82,6 +82,95 @@ static Item* find_item(Cart *c, char *pid){
 	return i;
 }
 
+static void insert_product(Product *p){	
+	Product *q = find_product(p->pid);
+	if(q==NULL){
+		p->prv = NULL;
+		p->nxt = store->phd;
+		if(store->phd!=NULL) store->phd->prv = p;
+		store->phd = p;
+	}else{
+		p->prv = q;
+		p->nxt = q->nxt;
+		if(q->nxt != NULL) q->nxt->prv = p;
+		q->nxt = p;
+	}	
+}
+
+static void insert_batch(Batch *b, Product *p){
+	if(p->bhd==NULL){
+		p->bhd=b;
+		p->btl=b;	
+	}else{
+		p->btl->nxt=b;
+	}	
+}
+
+static void remove_bhd(Product *p){
+	Batch *b = p->bhd;
+	if(b->nxt==NULL) p->btl = NULL;
+	p->bhd = b->nxt;
+	b->nxt = NULL;
+	free(b);
+	b=NULL;
+}
+
+static void remove_product(Product *p){
+	while(p->bhd!=NULL){
+		remove_bhd(p);
+	}
+	Product *n = p->prv;
+	Product *q = p->nxt;
+	if(n==NULL && q==NULL){
+		store->phd=NULL;
+	}else if(n==NULL){
+		q->prv=NULL;
+		p->nxt=NULL;
+		store->phd=q;
+	}else if(q==NULL){
+		n->nxt=NULL;
+		p->prv=NULL;	
+	}else{
+		n->nxt=q;
+		q->prv=n;
+		p->prv=NULL;
+		p->nxt=NULL;	
+	}
+	free(p);
+	p=NULL;
+}
+
+static void remove_cart(Cart *c){
+	Item *i = c->ihd;
+	while(i!=NULL){
+		Item *j = i;
+		free(j->pid);
+		j->pid=NULL;
+		i=i->nxt;
+		j->nxt=NULL;
+		free(j);	
+	}
+	Cart *b = c->prv;
+	Cart *d = c->nxt;
+	if(b==NULL && d==NULL){
+		store->chd=NULL;
+	}else if(b==NULL){
+		d->prv=NULL;
+		c->nxt=NULL;
+		store->chd=d;
+	}else if(d==NULL){
+		b->nxt=NULL;
+		c->prv=NULL;
+	}else{
+		b->nxt = d;
+		d->prv = b;
+		c->prv = NULL;
+		c->nxt = NULL;
+	}
+	free(c);
+	c=NULL;
+}
+
 void add_batch(char *pid, char *name, int qty, int unit_cost){	
 	Batch *b = malloc(sizeof(Batch));
 	b->qty = qty, b->unit_cost = unit_cost, b->bid=store->next_batch_id++, b->nxt = NULL;
@@ -95,18 +184,13 @@ void add_batch(char *pid, char *name, int qty, int unit_cost){
 		p->price = -1;
 		p->stock = qty;
 		p->value = qty * unit_cost;
-		p->bhd = p->btl = b;
-		p->nxt = store->phd;
-		store->phd = p;	
+		p->nxt = p->prv = NULL;
+		insert_batch(b, p);
+		insert_product(p);
 	}else if(strcmp(p->pid, pid)==0){
 		p->stock += qty;
 		p->value += qty * unit_cost;
-		if(p->bhd == NULL){
-			p->bhd = p->btl = b;
-		}else{
-			p->btl->nxt = b;
-			p->btl = b;
-		}
+		insert_batch(b, p);
 	}else{
 		Product *q = malloc(sizeof(Product));
 		q->pid = malloc(sizeof(char)*16);
@@ -116,9 +200,9 @@ void add_batch(char *pid, char *name, int qty, int unit_cost){
 		q->stock = qty;
 		q->price = -1;
 		q->value = qty * unit_cost;
-		q->bhd = q->btl = b;
-		q->nxt = p->nxt;
-		p->nxt = q;			
+		q->nxt = q->prv = NULL;
+		insert_batch(b, q);
+		insert_product(q);
 	}	
 }
 
@@ -149,43 +233,6 @@ void add_cart(char *cid){
 	c->prv = NULL;
 	if(store->chd != NULL) store->chd->prv = c;
 	store->chd = c;
-}
-
-static void remove_cart(Cart *c){
-	Item *i = c->ihd;
-	while(i!=NULL){
-		Item *j = i;
-		free(j->pid);
-		j->pid=NULL;
-		i=i->nxt;
-		j->nxt=NULL;
-		free(j);	
-	}
-	Cart *b = c->prv;
-	Cart *d = c->nxt;
-	if(b==NULL && d==NULL){
-		store->chd=NULL;
-		free(c);
-		c=NULL;	
-	}else if(b==NULL){
-		store->chd=d;
-		d->prv=NULL;
-		c->prv=NULL;
-		free(c);
-		c=NULL;
-	}else if(d==NULL){
-		b->nxt=NULL;
-		c->nxt=NULL;
-		free(c);
-		c=NULL;
-	}else{
-		b->nxt = d;
-		d->prv = b;
-		c->prv = NULL;
-		c->nxt = NULL;
-		free(c);
-		c=NULL;
-	}
 }
 
 int add_item(char *cid, char *pid, int qty){
@@ -256,19 +303,15 @@ bool print_receipt(char *cid){
 				i->pid, i->qty, p->price, subtotal);	
 		}
 		total += subtotal;
-		Batch *b = p->bhd;
 		while(i->qty){
+			Batch *b = p->bhd;
 			if(i->qty>=b->qty){
-				i->qty-=b->qty;
+				cost += b->qty * b->unit_cost;
+				i->qty -= b->qty;
 				p->stock -= b->qty;
 				p->value -= b->qty * b->unit_cost;
-				p->bhd = b->nxt;
-				if(b->nxt==NULL) p->btl=NULL;
-				cost += b->qty * b->unit_cost;
-				Batch *c = b;
-				b=b->nxt;
-				c->nxt = NULL;
-				free(c);
+				b=NULL;
+				remove_bhd(p);
 			}else{
 				cost += i->qty * b->unit_cost;
 				b->qty -= i->qty;
@@ -277,19 +320,54 @@ bool print_receipt(char *cid){
 				i->qty = 0;
 			}	
 		}
+		/*
+		if(p->stock==0) {
+			remove_product(p);
+		}
+		*/
 		i=i->nxt;
 	}
-	// TODO Gifts
-	int gift_cost = 0;
+
+	printf("TOTAL %d\n", total);
+	printf("COST %d\n", cost);
+	
+	// Gifts
+	int gift_cost = 0, gn=0;
+	for(int i=1; i<=total/1000; ++i){
+		Product *p=store->phd;
+		Product *gp=NULL;
+		int diff=0;
+		while(p!=NULL){
+			if(p->price!=-1 && p->stock>0){
+				Batch *b=p->bhd;
+				if(b!=NULL && (gp==NULL || p->price - b->unit_cost<diff)){
+					gp=p;
+					diff=p->price - b->unit_cost;
+				}	
+			}	
+			p=p->nxt;
+		}
+		if(gp==NULL) break;
+		Batch *gb=gp->bhd;
+		printf("GIFT %s @%d\n", gp->pid, gb->unit_cost);
+		gift_cost += gb->unit_cost;
+		gn++;
+		gp->stock--;
+		gp->value -= gb->unit_cost;
+		gb->qty--;
+		if(gb->qty==0){
+			remove_bhd(gp);
+		}	
+		//if(gp->stock==0) remove_product(gp);	
+	}
+	if(gn==0) printf("GIFT none\n");
+	if(gn<total/1000) printf("GIFT_SHORT %d\n", total/1000-gn);	
 
 	// Totals
 	int profit = total - cost - gift_cost;
 	store->revenue += total;
 	store->cogs += cost;
 	store->gift_cost += gift_cost;
-	printf("TOTAL %d\n", total);
-	printf("COST %d\n", cost);
-	printf("GIFT none\n");
 	printf("PROFIT %d\n", profit);
 
 	remove_cart(c);
@@ -314,7 +392,9 @@ void print_report(){
 	printf("REPORT\n");
 	Product *p = store->phd;
 	while(p!=NULL){
-		printf("  %s stock=%d value=%d\n", p->pid, p->stock, p->value);
+		if(p->stock>0){
+			printf("  %s stock=%d value=%d\n", p->pid, p->stock, p->value);
+		}
 		p=p->nxt;
 	}
 	printf("REVENUE %d\n", store->revenue);
@@ -324,25 +404,9 @@ void print_report(){
 }
 
 void quit(){
-	Product *p = store->phd;	
-	if(store->phd!=NULL) store->phd=NULL;
-	while(p!=NULL){
-		Product *q = p;
-		p=p->nxt;
-		if(q->nxt!=NULL) q->nxt=NULL;
-		free(q->pid), free(q->name);
-		q->pid=NULL, q->name=NULL;
-		Batch *b = q->bhd;	
-		if(q->bhd!=NULL) q->bhd=NULL;
-		if(q->btl!=NULL) q->btl=NULL;
-		while(b!=NULL){
-			Batch *c = b;
-			b=b->nxt;
-			if(c->nxt!=NULL) c->nxt=NULL;
-			free(c);
-		}
-		free(q);
-	}
+	while(store->phd!=NULL){
+		remove_product(store->phd);
+	}		
 	Cart *c = store->chd;
 	if(store->chd!=NULL) store->chd=NULL;
 	while(c!=NULL){
