@@ -25,6 +25,20 @@ int main(){
 			scanf("%s %d %s %d", A, &N, B, &P);
 			set_promo(A, N, B, P);
 			printf("OK PROMO\n");
+		}else if(strcmp(cmd, "CART")==0){
+			char cid[16];
+			scanf("%s", cid);
+			add_cart(cid);
+			printf("OK CART %s\n", cid);
+		}else if(strcmp(cmd, "ADD")==0){
+			char cid[16], pid[16];
+			int qty;
+			scanf("%s %s %d", cid, pid, &qty);
+			printf("OK ADD %s %s %d\n", cid, pid, add_item(cid, pid, qty));
+		}else if(strcmp(cmd, "CHECKOUT")==0){
+			char cid[16];
+			scanf("%s", cid);
+			print_receipt(cid);
 		}else if(strcmp(cmd, "QUERY")==0){
 			char pid[16];
 			scanf("%s", pid);

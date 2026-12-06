@@ -20,7 +20,7 @@ void add_batch(char *pid, char *name, int qty, int unit_cost);
 bool update_price(char *pid, int price);
 void set_promo(char *A, int N, char *B, int P);
 void add_cart(char *cid);
-void add_item(char *cid, char *pid, int qty);
+int add_item(char *cid, char *pid, int qty);
 bool print_receipt(char *cid);
 bool print_result(char *pid);
 void print_report();
