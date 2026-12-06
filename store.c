@@ -90,15 +90,11 @@ static Item* create_item(char *pid, int qty){
 
 static Product* find_product(char *pid){
 	Product *p = store->phd;
-	if(p==NULL) return NULL;
-	if(strcmp(pid, p->pid)<0) return NULL;
-	while(p!=NULL && p->nxt!=NULL){
-		if(strcmp(pid, p->pid)>=0 && strcmp(pid, p->nxt->pid)<0){
-			return p;
-		}
+	while(p!=NULL){
+		if(strcmp(pid, p->pid)==0) return p;
 		p=p->nxt;
 	}
-	return p;
+	return NULL;
 }
 
 static Cart* find_cart(char *cid){
@@ -112,33 +108,33 @@ static Cart* find_cart(char *cid){
 
 static Item* find_item(Cart *c, char *pid){
 	Item *i = c->ihd;
-	if(i==NULL) return NULL;
-	if(strcmp(pid, i->pid)<0) return NULL;
-	while(i!=NULL && i->nxt!=NULL){
-		if(strcmp(pid, i->pid)>=0 && strcmp(pid, i->nxt->pid)<0){
-			return i;
-		}
+	while(i!=NULL){
+		if(strcmp(pid, i->pid)==0) return i;
 		i=i->nxt;
 	}
-	return i;
+	return NULL;
 }
 
 static void insert_product(Product *p){	
-	Product *q = find_product(p->pid);
-	if(q==NULL){
-		p->prv = NULL;
+	Product *q = store->phd;
+	if(q==NULL || strcmp(p->pid, q->pid)<0){
 		p->nxt = store->phd;
-		if(store->phd!=NULL) store->phd->prv = p;
 		store->phd = p;
-	}else{
-		p->prv = q;
-		p->nxt = q->nxt;
-		if(q->nxt != NULL) q->nxt->prv = p;
-		q->nxt = p;
-	}	
+		return;
+	}
+	while(q!=NULL){
+		if(strcmp(p->pid, q->pid)>0){
+			p->nxt = q->nxt;
+			q->nxt = p;
+			return;	
+		}
+		q=q->nxt;
+	}
 }
 
 static void insert_batch(Batch *b, Product *p){
+	p->stock += b->qty;
+	p->value += b->qty * b->unit_cost;
 	if(p->bhd==NULL){
 		p->bhd=b;
 		p->btl=b;	
@@ -147,8 +143,33 @@ static void insert_batch(Batch *b, Product *p){
 	}	
 }
 
-static void remove_bhd(Product *p){
+static void insert_cart(Cart *c){
+	c->nxt = store->chd;
+	if(store->chd != NULL) store->chd->prv = c;
+	store->chd = c;
+}
+
+static void insert_item(Item *i, Cart *c){
+	Item *j = c->ihd;
+	if(j==NULL || strcmp(i->pid, j->pid)<0){
+		i->nxt = c->ihd;		
+		c->ihd = i;
+		return;
+	}
+	while(j!=NULL){
+		if(strcmp(i->pid, j->pid)>0){
+			i->nxt = j->nxt;
+			j->nxt = i;	
+			return;
+		}
+		j=j->nxt;
+	}
+}
+
+static void remove_batch(Product *p){
 	Batch *b = p->bhd;
+	p->stock -= b->qty;
+	p->value -= b->qty * b->unit_cost;
 	if(b->nxt==NULL) p->btl = NULL;
 	p->bhd = b->nxt;
 	b->nxt = NULL;
@@ -158,7 +179,7 @@ static void remove_bhd(Product *p){
 
 static void remove_product(Product *p){
 	while(p->bhd!=NULL){
-		remove_bhd(p);
+		remove_batch(p);
 	}
 	Product *n = p->prv;
 	Product *q = p->nxt;
@@ -217,21 +238,11 @@ void add_batch(char *pid, char *name, int qty, int unit_cost){
 	Product *p = find_product(pid);
 	if(p == NULL){
 		p = create_product(pid, name, -1);
-		p->stock = qty;
-		p->value = qty * unit_cost;
 		insert_batch(b, p);
 		insert_product(p);
-	}else if(strcmp(p->pid, pid)==0){
-		p->stock += qty;
-		p->value += qty * unit_cost;
-		insert_batch(b, p);
 	}else{
-		Product *q = create_product(pid, name, -1);
-		q->stock = qty;
-		q->value = qty * unit_cost;
-		insert_batch(b, q);
-		insert_product(q);
-	}	
+		insert_batch(b, p);
+	}
 }
 
 bool update_price(char *pid, int price){
@@ -254,29 +265,21 @@ void set_promo(char *A, int N, char *B, int P){
 
 void add_cart(char *cid){
 	Cart *c = create_cart(cid);
-	c->nxt = store->chd;
-	if(store->chd != NULL) store->chd->prv = c;
-	store->chd = c;
+	insert_cart(c);
 }
 
 int add_item(char *cid, char *pid, int qty){
 	Cart *c = find_cart(cid);
 	if(c==NULL) return -1;
 	Item *i = find_item(c, pid);
-	if(i == NULL){
+	if(i==NULL){
 		i = create_item(pid, qty);
-		i->nxt = c->ihd;
-		c->ihd = i;	
+		insert_item(i, c);
 		return qty;
-	}else if(strcmp(i->pid, pid)==0){
+	}else{
 		i->qty += qty;
 		return i->qty;
-	}else{
-		Item *j = create_item(pid, qty);
-		j->nxt = i->nxt;
-		i->nxt = j;
-		return qty;
-	}	
+	}
 }
 
 bool print_receipt(char *cid){
@@ -326,10 +329,8 @@ bool print_receipt(char *cid){
 			if(i->qty>=b->qty){
 				cost += b->qty * b->unit_cost;
 				i->qty -= b->qty;
-				p->stock -= b->qty;
-				p->value -= b->qty * b->unit_cost;
 				b=NULL;
-				remove_bhd(p);
+				remove_batch(p);
 			}else{
 				cost += i->qty * b->unit_cost;
 				b->qty -= i->qty;
@@ -369,7 +370,7 @@ bool print_receipt(char *cid){
 		gp->value -= gb->unit_cost;
 		gb->qty--;
 		if(gb->qty==0){
-			remove_bhd(gp);
+			remove_batch(gp);
 		}	
 	}
 	if(gn==0) printf("GIFT none\n");
