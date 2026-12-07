@@ -4,7 +4,7 @@
 #include "store.h"
 
 int import(char *file);
-void load(char *file);
+bool load(char *file);
 
 int main(){
 	init(1);
@@ -12,14 +12,17 @@ int main(){
 	while(scanf("%s", cmd) == 1){
 		if(strcmp(cmd, "IMPORT")==0){
 			char file[130];
-			scanf("%s", file);		
-			printf("OK IMPORT %d\n", import(file));
+			scanf("%s", file);
+			int rt = import(file);	
+			if(rt==-1) printf("ERR FILE_OPEN\n");
+			else printf("OK IMPORT %d\n", rt);
 		}else if(strcmp(cmd, "PRICE")==0){
 			char pid[16];
 			int price;
 			scanf("%s %d", pid, &price);
-			update_price(pid, price);
-			printf("OK PRICE %s %d\n", pid, price);
+			bool b = update_price(pid, price);
+			if(b) printf("OK PRICE %s %d\n", pid, price);
+			else printf("ERR NO_PRODUCT\n");
 		}else if(strcmp(cmd, "PROMO")==0){
 			char A[16], B[16];
 			int N, P;
@@ -35,27 +38,33 @@ int main(){
 			char cid[16], pid[16];
 			int qty;
 			scanf("%s %s %d", cid, pid, &qty);
-			printf("OK ADD %s %s %d\n", cid, pid, add_item(cid, pid, qty));
+			qty = add_item(cid, pid, qty);
+			if(qty == -2) printf("ERR NO_CART\n");
+			else if(qty == -1) printf("ERR NO_PRODUCT\n");
+			else printf("OK ADD %s %s %d\n", cid, pid, qty);
 		}else if(strcmp(cmd, "CHECKOUT")==0){
 			char cid[16];
 			scanf("%s", cid);
-			print_receipt(cid);
+			char *rt = print_receipt(cid);
+			if(strcmp(rt, "#NO_CART")==0) printf("ERR NO_CART\n");
+			else if(strcmp(rt, "#NO_PRICE")==0) printf("ERR NO_PRICE\n");
+			else if(strcmp(rt, "#OK")!=0) printf("ERR INSUFFICIENT %s\n", rt);
 		}else if(strcmp(cmd, "QUERY")==0){
 			char pid[16];
 			scanf("%s", pid);
-			print_result(pid);
+			if(!print_result(pid)) printf("ERR NO_PRODUCT\n");
 		}else if(strcmp(cmd, "REPORT")==0){
 			print_report();
 		}else if(strcmp(cmd, "SAVE")==0){
 			char file[130];
 			scanf("%s", file);		
-			save(file);	
-			printf("OK SAVE\n");
+			if (!save(file)) printf("ERR FILE_OPEN\n");	
+			else printf("OK SAVE\n");
 		}else if(strcmp(cmd, "LOAD")==0){
 			char file[130];
 			scanf("%s", file);
-			load(file);
-			printf("OK LOAD\n");
+			if (!load(file)) printf("ERR FILE_OPEN\n");
+			else printf("OK LOAD\n");
 		}else if(strcmp(cmd, "QUIT")==0){
 			quit();
 			printf("BYE\n");
@@ -68,6 +77,7 @@ int main(){
 int import(char *file){
 	int batches = 0;
 	FILE *fp = fopen(file, "r");
+	if(fp==NULL) return -1;
 	char line[130];
 	while(fgets(line, sizeof(line), fp) != NULL){
 		++batches;
@@ -93,9 +103,11 @@ int import(char *file){
 	return batches;
 }
 
-void load(char *file){
+bool load(char *file){
 	FILE *fp = fopen(file, "r");
+	if(fp==NULL) return false;
 	quit();
+
 	int next_batch_id, product_count, promo_count, batch_count;
 	int revenue, cogs, gift_cost;
 
@@ -149,5 +161,6 @@ void load(char *file){
 		add_batch(pid, NULL, qty, unit_cost, bid);
 	}	
 	fclose(fp);
+	return true;
 }
 

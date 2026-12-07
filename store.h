@@ -23,10 +23,10 @@ void set_promo(char *A, int N, char *B, int P);
 void set_totals(int revenue, int cogs, int gift_cost);
 void add_cart(char *cid);
 int add_item(char *cid, char *pid, int qty);
-bool print_receipt(char *cid);
+char *print_receipt(char *cid);
 bool print_result(char *pid);
 void print_report();
-void save(char *file);
+bool save(char *file);
 void quit();
 
 #endif

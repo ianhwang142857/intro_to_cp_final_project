@@ -285,7 +285,9 @@ void add_cart(char *cid){
 
 int add_item(char *cid, char *pid, int qty){
 	Cart *c = find_cart(cid);
-	if(c==NULL) return -1;
+	if(c==NULL) return -2;
+	Product *p = find_product(pid);
+	if(p==NULL) return -1;
 	Item *i = find_item(c, pid);
 	if(i==NULL){
 		i = create_item(pid, qty);
@@ -297,11 +299,12 @@ int add_item(char *cid, char *pid, int qty){
 	}
 }
 
-bool print_receipt(char *cid){
+char *print_receipt(char *cid){
+	char *rt=malloc(sizeof(char)*50);
 	Cart *c = find_cart(cid);
 	if(c==NULL){
-		printf("ERR NO_CART\n");
-		return false;
+		strcpy(rt, "#NO_CART");
+		return rt;
 	}
 	// Check
 	int NA = 0;
@@ -309,14 +312,14 @@ bool print_receipt(char *cid){
 	while(i!=NULL){
 		Product *p = find_product(i->pid);
 		if(p->price==-1){
-			printf("ERR NO_PRICE\n");
+			strcpy(rt, "#NO_PRICE");
 			remove_cart(c);
-			return false;
+			return rt;
 		}
 		if(p->stock<i->qty){
-			printf("ERR INSUFFICIENT %s\n", i->pid);
+			strcpy(rt, i->pid);
 			remove_cart(c);
-			return false;
+			return rt;
 		}
 		if(store->A!=NULL && strcmp(i->pid, store->A)==0) NA=i->qty;
 		i=i->nxt;
@@ -399,12 +402,12 @@ bool print_receipt(char *cid){
 	printf("PROFIT %d\n", profit);
 
 	remove_cart(c);
-	return true;
+	return "#OK";
 }
 
 bool print_result(char *pid){
 	Product *p = find_product(pid);
-	if(p==NULL || strcmp(p->pid, pid)!=0) return false;
+	if(p==NULL) return false;
 
 	if(p->price == -1) printf("QUERY %s %s price=none stock=%d\n", pid, p->name, p->stock);
 	else printf("QUERY %s %s price=%d stock=%d\n", pid, p->name, p->price, p->stock); 
@@ -431,8 +434,9 @@ void print_report(){
 	printf("PROFIT %d\n", store->revenue - store->cogs - store->gift_cost);	
 }
 
-void save(char *file){
+bool save(char *file){
 	FILE *fp = fopen(file, "w");
+	if(fp==NULL) return false;
 	fprintf(fp, "NEXT_BATCH %d\n", store->next_batch_id);
 	fprintf(fp, "PRODUCTS %d\n", store->product_count);
 	Product *p = store->phd;
@@ -455,6 +459,7 @@ void save(char *file){
 		p=p->nxt;
 	}	
 	fclose(fp);
+	return true;
 }
 
 void quit(){
