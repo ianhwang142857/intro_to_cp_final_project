@@ -4,9 +4,10 @@
 #include "store.h"
 
 int import(char *file);
+void load(char *file);
 
 int main(){
-	init();
+	init(1);
 	char cmd[16];
 	while(scanf("%s", cmd) == 1){
 		if(strcmp(cmd, "IMPORT")==0){
@@ -45,6 +46,16 @@ int main(){
 			print_result(pid);
 		}else if(strcmp(cmd, "REPORT")==0){
 			print_report();
+		}else if(strcmp(cmd, "SAVE")==0){
+			char file[130];
+			scanf("%s", file);		
+			save(file);	
+			printf("OK SAVE\n");
+		}else if(strcmp(cmd, "LOAD")==0){
+			char file[130];
+			scanf("%s", file);
+			load(file);
+			printf("OK LOAD\n");
 		}else if(strcmp(cmd, "QUIT")==0){
 			quit();
 			printf("BYE\n");
@@ -76,8 +87,67 @@ int import(char *file){
 		tmp[pos3-(pos2+3)] = '\0';
 		qty = atoi(tmp);
 		unit_cost = atoi(line+pos3+3);	
-		add_batch(pid, name, qty, unit_cost);
+		add_batch(pid, name, qty, unit_cost, -1);
 	}
 	fclose(fp);
 	return batches;
 }
+
+void load(char *file){
+	FILE *fp = fopen(file, "r");
+	quit();
+	int next_batch_id, product_count, promo_count, batch_count;
+	int revenue, cogs, gift_cost;
+
+	fscanf(fp, "NEXT_BATCH %d\n", &next_batch_id);
+	init(next_batch_id);	
+
+	fscanf(fp, "PRODUCTS %d\n", &product_count);
+	while(product_count--){
+		char pid[130], name[130];
+		int price;
+		fscanf(fp, "%s %d\n", pid, &price);
+		fgets(name, sizeof(name), fp);
+		name[strcspn(name, "\r\n")] = '\0';
+		add_product(pid, name, price);
+	}
+	
+	fscanf(fp, "PROMO %d\n", &promo_count);
+	while(promo_count--){
+		char A[130], B[130];
+		int N, P;
+		fscanf(fp, "%s %d %s %d", A, &N, B, &P);
+		set_promo(A, N, B, P);
+	}
+
+	fscanf(fp, "TOTALS %d %d %d\n", &revenue, &cogs, &gift_cost);
+	set_totals(revenue, cogs, gift_cost);
+
+	char line[130];
+	fgets(line, sizeof(line), fp);
+	line[strcspn(line, "\r\n")] = '\0';
+	int pos = strstr(line, " \0")-line;
+	batch_count = atoi(line+pos);
+	while(batch_count--){
+		char pid[130];
+		int bid, qty, unit_cost;
+		fgets(line, sizeof(line), fp);
+		line[strcspn(line, "\r\n")] = '\0';
+		int pos1 = strstr(line, " \0")-line; 
+		int pos2 = strstr(line+pos1+1, " \0")-line;
+		int pos3 = strstr(line+pos2+1, " \0")-line;
+		strncpy(pid, line, pos1);
+		pid[pos1] = '\0';
+		char tmp[130];
+		strncpy(tmp, line+pos1+1, pos2-(pos1+1));
+		tmp[pos2-(pos1+1)] = '\0';
+		bid = atoi(tmp);
+		strncpy(tmp, line+pos2+1, pos3-(pos2+1));
+		tmp[pos3-(pos2+1)] = '\0';
+		qty = atoi(tmp);
+		unit_cost = atoi(line+pos3+1);
+		add_batch(pid, NULL, qty, unit_cost, bid);
+	}	
+	fclose(fp);
+}
+

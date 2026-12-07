@@ -15,15 +15,18 @@ typedef struct Item Item;
 
 extern Store *store;
 
-void init();
-void add_batch(char *pid, char *name, int qty, int unit_cost);
+void init(int next_batch_id);
+void add_product(char *pid, char *name, int value);
+void add_batch(char *pid, char *name, int qty, int unit_cost, int bid);
 bool update_price(char *pid, int price);
 void set_promo(char *A, int N, char *B, int P);
+void set_totals(int revenue, int cogs, int gift_cost);
 void add_cart(char *cid);
 int add_item(char *cid, char *pid, int qty);
 bool print_receipt(char *cid);
 bool print_result(char *pid);
 void print_report();
+void save(char *file);
 void quit();
 
 #endif
