@@ -323,7 +323,7 @@ char *print_receipt(char *cid){
 			remove_cart(c);
 			return rt;
 		}
-		if(store->A!=NULL && strcmp(i->pid, store->A)==0) NA=i->qty;
+		if(store->promo_count && store->A!=NULL && strcmp(i->pid, store->A)==0) NA=i->qty;
 		i=i->nxt;
 	}
 	printf("RECEIPT %s\n", cid);
