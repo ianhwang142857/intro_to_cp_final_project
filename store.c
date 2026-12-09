@@ -56,7 +56,7 @@ static Product* create_product(char *pid, char *name, int price){
 	p->stock = 0;
 	p->value = 0;
 	p->pid = malloc(sizeof(char)*16);
-	p->name = malloc(sizeof(char)*16);
+	p->name = malloc(sizeof(char)*32);
 	strcpy(p->pid, pid);
 	strcpy(p->name, name);
 	p->bhd = p->btl = NULL;
@@ -145,6 +145,7 @@ static void insert_batch(Batch *b, Product *p){
 		p->btl=b;	
 	}else{
 		p->btl->nxt=b;
+		p->btl = b;
 	}	
 }
 
