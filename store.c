@@ -228,6 +228,7 @@ static void remove_cart(Cart *c){
 		c->prv = NULL;
 		c->nxt = NULL;
 	}
+	free(c->cid);
 	free(c);
 	c=NULL;
 }
@@ -403,7 +404,8 @@ char *print_receipt(char *cid){
 	printf("PROFIT %d\n", profit);
 
 	remove_cart(c);
-	return "#OK";
+	strcpy(rt, "#OK");
+	return rt;
 }
 
 bool print_result(char *pid){

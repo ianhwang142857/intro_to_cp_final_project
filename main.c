@@ -49,6 +49,7 @@ int main(){
 			if(strcmp(rt, "#NO_CART")==0) printf("ERR NO_CART\n");
 			else if(strcmp(rt, "#NO_PRICE")==0) printf("ERR NO_PRICE\n");
 			else if(strcmp(rt, "#OK")!=0) printf("ERR INSUFFICIENT %s\n", rt);
+			free(rt);
 		}else if(strcmp(cmd, "QUERY")==0){
 			char pid[16];
 			scanf("%s", pid);
@@ -118,7 +119,9 @@ bool load(char *file){
 	while(product_count--){
 		char pid[130], name[130];
 		int price;
-		fscanf(fp, "%s %d\n", pid, &price);
+		fscanf(fp, "%s %d", pid, &price);
+		int ch;
+		while((ch=fgetc(fp))!='\n'&&ch!=EOF);
 		fgets(name, sizeof(name), fp);
 		name[strcspn(name, "\r\n")] = '\0';
 		add_product(pid, name, price);
